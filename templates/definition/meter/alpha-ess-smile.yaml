@@ -24,6 +24,8 @@ params:
   - preset: battery-params
   - name: maxchargepower
     default: 5000
+  - name: maxdischargepower
+    default: 5000
   - name: watchdog
     default: 60s
     usages: ["battery"]
@@ -309,6 +311,91 @@ render: |
                 decode: uint16
           - source: const
             value: {{ div (mul (.maxsoc | default 100 | int) 5) 2 }}
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2182 # 0x0886 Dispatch SoC target (0.4 %/bit, 250 = 100 %)
+                type: writemultiple
+                decode: uint16
+          - source: const
+            value: 120
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2183 # 0x0887 Dispatch duration (s), inverter returns to normal operation when it expires
+                type: writemultiple
+                decode: uint32
+          - source: const
+            value: 255
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2185 # 0x0889 Dispatch flow direction (255 = bidirectional)
+                type: writemultiple
+                decode: uint16
+          - source: const
+            value: 0
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2186 # 0x088A Dispatch PV switch (0 = default)
+                type: writemultiple
+                decode: uint16
+          - source: const
+            value: 1
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2176 # 0x0880 Dispatch start, written again last as the G3 and T10 were tested this way
+                type: writemultiple
+                decode: uint16
+      - case: 5 # discharge -> discharge into the grid down to minsoc
+        set:
+          source: sequence
+          set:
+          - source: const
+            value: 1
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2176 # 0x0880 Dispatch start, written first: the B3 ignores parameters while the dispatch is stopped
+                type: writemultiple
+                decode: uint16
+          - source: const
+            value: {{ add 32000 (.maxdischargepower | int) }}
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2177 # 0x0881 Dispatch active power (W, offset 32000: <32000 charge, >32000 discharge)
+                type: writemultiple
+                decode: int32
+          - source: const
+            value: 32000
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2179 # 0x0883 Dispatch reactive power (32000 = 0 var)
+                type: writemultiple
+                decode: int32
+          - source: const
+            value: 2
+            set:
+              source: modbus
+              {{- include "modbus" . | indent 12 }}
+              register:
+                address: 2181 # 0x0885 Dispatch mode: 2 = SoC control
+                type: writemultiple
+                decode: uint16
+          - source: const
+            value: {{ div (mul (.minsoc | int | default 10) 5) 2 }}
             set:
               source: modbus
               {{- include "modbus" . | indent 12 }}
